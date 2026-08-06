@@ -56,11 +56,12 @@ jobs:
       - working-directory: apps/studio
         run: flutter analyze
       - working-directory: apps/studio
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: filmstore-studio-android
-          path: apps/studio/build/app/outputs/flutter-apk/*.apk
+          path: apps/studio/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
 
   windows:
     runs-on: windows-latest
@@ -88,3 +89,4 @@ jobs:
         with:
           name: filmstore-studio-windows
           path: apps/studio/build/windows/x64/runner/Release/**
+          retention-days: 30
