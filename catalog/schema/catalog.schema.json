@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Filmstore Catalog",
+  "type": "object",
+  "required": ["version", "updatedAt", "brand", "items"],
+  "properties": {
+    "version": {"type": "integer", "minimum": 1},
+    "updatedAt": {"type": "string"},
+    "brand": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string"},
+        "tagline": {"type": "string"},
+        "accent": {"type": "string"}
+      }
+    },
+    "items": {"type": "array", "items": {"$ref": "#/$defs/title"}}
+  },
+  "$defs": {
+    "track": {
+      "type": "object",
+      "required": ["language", "label", "url"],
+      "properties": {
+        "language": {"type": "string"},
+        "label": {"type": "string"},
+        "url": {"type": "string"},
+        "default": {"type": "boolean"}
+      }
+    },
+    "media": {
+      "type": "object",
+      "required": ["container", "videoUrl"],
+      "properties": {
+        "container": {"enum": ["mkv", "mp4", "hls", "other"]},
+        "videoUrl": {"type": "string"},
+        "audioTracks": {"type": "array", "items": {"$ref": "#/$defs/track"}},
+        "subtitleTracks": {"type": "array", "items": {"$ref": "#/$defs/track"}}
+      }
+    },
+    "episode": {
+      "type": "object",
+      "required": ["number", "title", "media"],
+      "properties": {
+        "number": {"type": "integer"},
+        "title": {"type": "string"},
+        "overview": {"type": "string"},
+        "still": {"type": "string"},
+        "runtimeMinutes": {"type": "integer"},
+        "media": {"$ref": "#/$defs/media"}
+      }
+    },
+    "season": {
+      "type": "object",
+      "required": ["number", "title", "episodes"],
+      "properties": {
+        "number": {"type": "integer"},
+        "title": {"type": "string"},
+        "poster": {"type": "string"},
+        "episodes": {"type": "array", "items": {"$ref": "#/$defs/episode"}}
+      }
+    },
+    "title": {
+      "type": "object",
+      "required": ["id", "type", "title", "overview", "featured"],
+      "properties": {
+        "id": {"type": "string"},
+        "type": {"enum": ["movie", "series"]},
+        "title": {"type": "string"},
+        "originalTitle": {"type": "string"},
+        "overview": {"type": "string"},
+        "year": {"type": "integer"},
+        "runtimeMinutes": {"type": "integer"},
+        "rating": {"type": "number"},
+        "genres": {"type": "array", "items": {"type": "string"}},
+        "featured": {"type": "boolean"},
+        "poster": {"type": "string"},
+        "backdrop": {"type": "string"},
+        "logo": {"type": "string"},
+        "imdbUrl": {"type": "string"},
+        "media": {"$ref": "#/$defs/media"},
+        "seasons": {"type": "array", "items": {"$ref": "#/$defs/season"}}
+      }
+    }
+  }
+}
