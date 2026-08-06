@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-const String catalogUrl = String.fromEnvironment(
+const catalogUrl = String.fromEnvironment(
   'CATALOG_URL',
   defaultValue:
       'https://raw.githubusercontent.com/apexlions16/filmstore/main/catalog/catalog.json',
@@ -23,54 +23,54 @@ class FilmstoreApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      debugShowCheckedModeBanner: false,
       title: 'Filmstore',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        useMaterial3: true,
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF080808),
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFFE50914),
           brightness: Brightness.dark,
         ),
-        useMaterial3: true,
       ),
-      home: const CatalogPage(),
+      home: const CatalogScreen(),
     );
   }
 }
 
-class CatalogPage extends StatefulWidget {
-  const CatalogPage({super.key});
+class CatalogScreen extends StatefulWidget {
+  const CatalogScreen({super.key});
 
   @override
-  State<CatalogPage> createState() => _CatalogPageState();
+  State<CatalogScreen> createState() => _CatalogScreenState();
 }
 
-class _CatalogPageState extends State<CatalogPage> {
-  late Future<Catalog> _future;
+class _CatalogScreenState extends State<CatalogScreen> {
+  late Future<Catalog> future;
 
   @override
   void initState() {
     super.initState();
-    _future = CatalogService.load();
+    future = CatalogService.load();
   }
 
-  void _reload() {
-    setState(() => _future = CatalogService.load());
+  void reload() {
+    setState(() => future = CatalogService.load());
   }
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<Catalog>(
-      future: _future,
+      future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const _LoadingScreen();
+          return const SplashScreen();
         }
         if (snapshot.hasError) {
-          return _ErrorScreen(error: snapshot.error.toString(), onRetry: _reload);
+          return ErrorScreen(message: '${snapshot.error}', onRetry: reload);
         }
-        return HomeScreen(catalog: snapshot.data!);
+        return HomeScreen(catalog: snapshot.requireData);
       },
     );
   }
@@ -83,20 +83,20 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = catalog.items;
-    final featured = items.where((item) => item.featured).firstOrNull ??
-        (items.isEmpty ? null : items.first);
-    final movies = items.where((item) => item.type == 'movie').toList();
-    final series = items.where((item) => item.type == 'series').toList();
+    final all = catalog.items;
+    final movies = all.where((item) => item.type == ContentType.movie).toList();
+    final series = all.where((item) => item.type == ContentType.series).toList();
+    final featured = all.firstWhereOrNull((item) => item.featured) ??
+        (all.isEmpty ? null : all.first);
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
             pinned: true,
-            backgroundColor: const Color(0xE6080808),
+            backgroundColor: const Color(0xF2080808),
             title: Text(
-              catalog.brand.name,
+              catalog.brandName,
               style: const TextStyle(
                 color: Color(0xFFE50914),
                 fontWeight: FontWeight.w900,
@@ -106,41 +106,34 @@ class HomeScreen extends StatelessWidget {
             actions: [
               IconButton(
                 tooltip: 'Ara',
-                onPressed: () => showSearch(
-                  context: context,
-                  delegate: CatalogSearchDelegate(items),
-                ),
                 icon: const Icon(Icons.search_rounded),
+                onPressed: () => showSearch<void>(
+                  context: context,
+                  delegate: ContentSearch(all),
+                ),
               ),
               const Padding(
                 padding: EdgeInsets.only(right: 16),
                 child: CircleAvatar(
                   radius: 15,
                   backgroundColor: Color(0xFFE50914),
-                  child: Icon(Icons.person, size: 18),
+                  child: Icon(Icons.person_rounded, size: 18),
                 ),
               ),
             ],
           ),
-          if (featured != null)
-            SliverToBoxAdapter(child: HeroBanner(item: featured)),
-          if (items.isEmpty)
+          if (featured != null) SliverToBoxAdapter(child: Hero(item: featured)),
+          if (all.isEmpty)
             const SliverFillRemaining(
               child: Center(child: Text('Katalog henüz boş.')),
             )
           else ...[
-            SliverToBoxAdapter(
-              child: MediaRail(title: 'Tüm Yapımlar', items: items),
-            ),
+            SliverToBoxAdapter(child: ContentRail(title: 'Tüm Yapımlar', items: all)),
             if (series.isNotEmpty)
-              SliverToBoxAdapter(
-                child: MediaRail(title: 'Diziler', items: series),
-              ),
+              SliverToBoxAdapter(child: ContentRail(title: 'Diziler', items: series)),
             if (movies.isNotEmpty)
-              SliverToBoxAdapter(
-                child: MediaRail(title: 'Filmler', items: movies),
-              ),
-            const SliverToBoxAdapter(child: SizedBox(height: 40)),
+              SliverToBoxAdapter(child: ContentRail(title: 'Filmler', items: movies)),
+            const SliverToBoxAdapter(child: SizedBox(height: 42)),
           ],
         ],
       ),
@@ -148,27 +141,27 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class HeroBanner extends StatelessWidget {
-  const HeroBanner({super.key, required this.item});
+class Hero extends StatelessWidget {
+  const Hero({super.key, required this.item});
 
   final CatalogItem item;
 
   @override
   Widget build(BuildContext context) {
-    final height = MediaQuery.of(context).size.width < 700 ? 440.0 : 560.0;
+    final mobile = MediaQuery.sizeOf(context).width < 700;
     return SizedBox(
-      height: height,
+      height: mobile ? 440 : 560,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          NetworkArt(url: item.backdrop, fit: BoxFit.cover),
+          NetworkArtwork(url: item.backdrop, fit: BoxFit.cover),
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [Colors.transparent, Color(0xFF080808)],
-                stops: [0.35, 1],
+                stops: [.3, 1],
               ),
             ),
           ),
@@ -177,17 +170,17 @@ class HeroBanner extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
-                colors: [Color(0xCC080808), Colors.transparent],
-                stops: [0, .8],
+                colors: [Color(0xDD080808), Colors.transparent],
+                stops: [0, .82],
               ),
             ),
           ),
           Align(
             alignment: Alignment.bottomLeft,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 36),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 38),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
+                constraints: const BoxConstraints(maxWidth: 650),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,21 +188,17 @@ class HeroBanner extends StatelessWidget {
                     Text(
                       item.title,
                       style: TextStyle(
-                        fontSize: MediaQuery.of(context).size.width < 700 ? 34 : 52,
-                        height: .95,
+                        fontSize: mobile ? 36 : 54,
+                        height: .96,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      [
-                        if (item.year > 0) '${item.year}',
-                        if (item.type == 'series') 'Dizi' else 'Film',
-                        if (item.genres.isNotEmpty) item.genres.take(2).join(' • '),
-                      ].join('   '),
+                      item.metaLine,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w700,
                         color: Colors.white70,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -217,7 +206,7 @@ class HeroBanner extends StatelessWidget {
                       item.overview,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 15, height: 1.35),
+                      style: const TextStyle(height: 1.4),
                     ),
                     const SizedBox(height: 20),
                     Wrap(
@@ -229,11 +218,13 @@ class HeroBanner extends StatelessWidget {
                             backgroundColor: Colors.white,
                             foregroundColor: Colors.black,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 22,
+                              horizontal: 24,
                               vertical: 15,
                             ),
                           ),
-                          onPressed: () => openItem(context, item, playNow: true),
+                          onPressed: item.firstPlayable == null
+                              ? null
+                              : () => _openPlayer(context, item.firstPlayable!),
                           icon: const Icon(Icons.play_arrow_rounded),
                           label: const Text(
                             'İzle',
@@ -241,7 +232,7 @@ class HeroBanner extends StatelessWidget {
                           ),
                         ),
                         FilledButton.tonalIcon(
-                          onPressed: () => openItem(context, item),
+                          onPressed: () => _openDetails(context, item),
                           icon: const Icon(Icons.info_outline_rounded),
                           label: const Text('Bilgi'),
                         ),
@@ -258,8 +249,8 @@ class HeroBanner extends StatelessWidget {
   }
 }
 
-class MediaRail extends StatelessWidget {
-  const MediaRail({super.key, required this.title, required this.items});
+class ContentRail extends StatelessWidget {
+  const ContentRail({super.key, required this.title, required this.items});
 
   final String title;
   final List<CatalogItem> items;
@@ -267,7 +258,7 @@ class MediaRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 22),
+      padding: const EdgeInsets.only(top: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -275,12 +266,12 @@ class MediaRail extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
               title,
-              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
             ),
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 260,
+            height: 262,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               scrollDirection: Axis.horizontal,
@@ -305,28 +296,28 @@ class PosterCard extends StatefulWidget {
 }
 
 class _PosterCardState extends State<PosterCard> {
-  bool hover = false;
+  bool hovered = false;
 
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      onEnter: (_) => setState(() => hover = true),
-      onExit: (_) => setState(() => hover = false),
+      onEnter: (_) => setState(() => hovered = true),
+      onExit: (_) => setState(() => hovered = false),
       child: AnimatedScale(
-        scale: hover ? 1.035 : 1,
+        scale: hovered ? 1.035 : 1,
         duration: const Duration(milliseconds: 160),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => openItem(context, widget.item),
+          onTap: () => _openDetails(context, widget.item),
           child: SizedBox(
-            width: 155,
+            width: 156,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: NetworkArt(url: widget.item.poster, fit: BoxFit.cover),
+                    child: NetworkArtwork(url: widget.item.poster, fit: BoxFit.cover),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -337,7 +328,7 @@ class _PosterCardState extends State<PosterCard> {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 Text(
-                  widget.item.year > 0 ? '${widget.item.year}' : 'Filmstore',
+                  widget.item.year == 0 ? 'Filmstore' : '${widget.item.year}',
                   style: const TextStyle(color: Colors.white54, fontSize: 12),
                 ),
               ],
@@ -349,68 +340,45 @@ class _PosterCardState extends State<PosterCard> {
   }
 }
 
-Future<void> openItem(
-  BuildContext context,
-  CatalogItem item, {
-  bool playNow = false,
-}) async {
-  if (playNow) {
-    final playable = item.firstPlayable;
-    if (playable != null) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PlayerPage(
-            title: playable.title,
-            media: playable.media,
-          ),
-        ),
-      );
-      return;
-    }
-  }
-  await Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => DetailsPage(item: item)),
-  );
-}
-
-class DetailsPage extends StatefulWidget {
-  const DetailsPage({super.key, required this.item});
+class DetailsScreen extends StatefulWidget {
+  const DetailsScreen({super.key, required this.item});
 
   final CatalogItem item;
 
   @override
-  State<DetailsPage> createState() => _DetailsPageState();
+  State<DetailsScreen> createState() => _DetailsScreenState();
 }
 
-class _DetailsPageState extends State<DetailsPage> {
-  int selectedSeasonIndex = 0;
+class _DetailsScreenState extends State<DetailsScreen> {
+  int selectedSeason = 0;
 
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
     final seasons = item.seasons;
-    final selectedSeason =
-        seasons.isEmpty ? null : seasons[selectedSeasonIndex.clamp(0, seasons.length - 1)];
+    final safeSeason = seasons.isEmpty
+        ? null
+        : seasons[selectedSeason < seasons.length ? selectedSeason : 0];
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 390,
             pinned: true,
+            expandedHeight: 390,
             backgroundColor: const Color(0xFF080808),
             flexibleSpace: FlexibleSpaceBar(
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  NetworkArt(url: item.backdrop, fit: BoxFit.cover),
+                  NetworkArtwork(url: item.backdrop, fit: BoxFit.cover),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [Colors.transparent, Color(0xFF080808)],
-                        stops: [.25, 1],
+                        stops: [.3, 1],
                       ),
                     ),
                   ),
@@ -419,23 +387,15 @@ class _DetailsPageState extends State<DetailsPage> {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 Text(
                   item.title,
-                  style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900),
+                  style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  [
-                    if (item.year > 0) '${item.year}',
-                    if (item.rating > 0) '★ ${item.rating.toStringAsFixed(1)}',
-                    if (item.runtimeMinutes > 0) '${item.runtimeMinutes} dk',
-                    ...item.genres.take(3),
-                  ].join('  •  '),
-                  style: const TextStyle(color: Colors.white70),
-                ),
+                Text(item.metaLine, style: const TextStyle(color: Colors.white70)),
                 const SizedBox(height: 16),
                 Text(item.overview, style: const TextStyle(height: 1.5)),
                 const SizedBox(height: 20),
@@ -444,7 +404,7 @@ class _DetailsPageState extends State<DetailsPage> {
                   child: FilledButton.icon(
                     onPressed: item.firstPlayable == null
                         ? null
-                        : () => openItem(context, item, playNow: true),
+                        : () => _openPlayer(context, item.firstPlayable!),
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Padding(
                       padding: EdgeInsets.symmetric(vertical: 13),
@@ -452,7 +412,7 @@ class _DetailsPageState extends State<DetailsPage> {
                     ),
                   ),
                 ),
-                if (item.type == 'series' && seasons.isNotEmpty) ...[
+                if (safeSeason != null) ...[
                   const SizedBox(height: 34),
                   Row(
                     children: [
@@ -463,25 +423,23 @@ class _DetailsPageState extends State<DetailsPage> {
                         ),
                       ),
                       DropdownButton<int>(
-                        value: selectedSeasonIndex,
+                        value: selectedSeason,
                         items: [
-                          for (var i = 0; i < seasons.length; i++)
-                            DropdownMenuItem(
-                              value: i,
-                              child: Text(seasons[i].title),
+                          for (var index = 0; index < seasons.length; index++)
+                            DropdownMenuItem<int>(
+                              value: index,
+                              child: Text(seasons[index].title),
                             ),
                         ],
                         onChanged: (value) {
-                          if (value != null) {
-                            setState(() => selectedSeasonIndex = value);
-                          }
+                          if (value != null) setState(() => selectedSeason = value);
                         },
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  for (final episode in selectedSeason!.episodes)
-                    EpisodeTile(episode: episode),
+                  for (final episode in safeSeason.episodes)
+                    EpisodeCard(episode: episode),
                 ],
               ]),
             ),
@@ -492,38 +450,34 @@ class _DetailsPageState extends State<DetailsPage> {
   }
 }
 
-class EpisodeTile extends StatelessWidget {
-  const EpisodeTile({super.key, required this.episode});
+class EpisodeCard extends StatelessWidget {
+  const EpisodeCard({super.key, required this.episode});
 
   final Episode episode;
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
       color: const Color(0xFF171717),
       clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 10),
       child: InkWell(
         onTap: episode.media.videoUrl.isEmpty
             ? null
-            : () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => PlayerPage(
-                      title: episode.title,
-                      media: episode.media,
-                    ),
-                  ),
+            : () => _openPlayer(
+                  context,
+                  Playable(title: episode.title, media: episode.media),
                 ),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
               SizedBox(
-                width: 130,
-                height: 74,
+                width: 132,
+                height: 76,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: NetworkArt(url: episode.still, fit: BoxFit.cover),
+                  child: NetworkArtwork(url: episode.still, fit: BoxFit.cover),
                 ),
               ),
               const SizedBox(width: 14),
@@ -545,7 +499,7 @@ class EpisodeTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.play_circle_fill_rounded, size: 34),
+              const Icon(Icons.play_circle_fill_rounded, size: 36),
             ],
           ),
         ),
@@ -554,20 +508,19 @@ class EpisodeTile extends StatelessWidget {
   }
 }
 
-class PlayerPage extends StatefulWidget {
-  const PlayerPage({super.key, required this.title, required this.media});
+class PlayerScreen extends StatefulWidget {
+  const PlayerScreen({super.key, required this.playable});
 
-  final String title;
-  final MediaSource media;
+  final Playable playable;
 
   @override
-  State<PlayerPage> createState() => _PlayerPageState();
+  State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerPageState extends State<PlayerPage> {
+class _PlayerScreenState extends State<PlayerScreen> {
   late final Player player;
   late final VideoController controller;
-  String? error;
+  String? playbackError;
 
   @override
   void initState() {
@@ -575,36 +528,34 @@ class _PlayerPageState extends State<PlayerPage> {
     player = Player();
     controller = VideoController(player);
     player.stream.error.listen((message) {
-      if (mounted) setState(() => error = message);
+      if (mounted) setState(() => playbackError = message);
     });
     _open();
   }
 
   Future<void> _open() async {
-    if (widget.media.videoUrl.isEmpty) {
-      setState(() => error = 'Bu içerik için video URL’si henüz ayarlanmadı.');
+    final media = widget.playable.media;
+    if (media.videoUrl.isEmpty) {
+      setState(() => playbackError = 'Bu içerik için video URL’si ayarlanmadı.');
       return;
     }
-    await player.open(Media(widget.media.videoUrl));
-    final defaultSubtitle =
-        widget.media.subtitleTracks.where((track) => track.isDefault).firstOrNull;
-    final defaultAudio =
-        widget.media.audioTracks.where((track) => track.isDefault).firstOrNull;
-    if (defaultAudio != null && defaultAudio.url.isNotEmpty) {
+    await player.open(Media(media.videoUrl));
+
+    final audio = media.audioTracks.firstWhereOrNull((track) => track.isDefault);
+    if (audio != null && audio.url.isNotEmpty) {
       await player.setAudioTrack(
-        AudioTrack.uri(
-          defaultAudio.url,
-          title: defaultAudio.label,
-          language: defaultAudio.language,
-        ),
+        AudioTrack.uri(audio.url, title: audio.label, language: audio.language),
       );
     }
-    if (defaultSubtitle != null && defaultSubtitle.url.isNotEmpty) {
+
+    final subtitle =
+        media.subtitleTracks.firstWhereOrNull((track) => track.isDefault);
+    if (subtitle != null && subtitle.url.isNotEmpty) {
       await player.setSubtitleTrack(
         SubtitleTrack.uri(
-          defaultSubtitle.url,
-          title: defaultSubtitle.label,
-          language: defaultSubtitle.language,
+          subtitle.url,
+          title: subtitle.label,
+          language: subtitle.language,
         ),
       );
     }
@@ -616,126 +567,129 @@ class _PlayerPageState extends State<PlayerPage> {
     super.dispose();
   }
 
-  String _trackLabel(dynamic track) {
-    final title = track.title?.toString() ?? '';
-    final language = track.language?.toString() ?? '';
-    final id = track.id?.toString() ?? '';
-    return [title, language, id].where((value) => value.isNotEmpty).join(' · ');
+  String audioLabel(AudioTrack track) {
+    return [track.title, track.language, track.id]
+        .whereType<String>()
+        .where((value) => value.isNotEmpty)
+        .join(' · ');
   }
 
-  Future<void> _showAudioTracks() async {
+  String subtitleLabel(SubtitleTrack track) {
+    return [track.title, track.language, track.id]
+        .whereType<String>()
+        .where((value) => value.isNotEmpty)
+        .join(' · ');
+  }
+
+  Future<void> showAudioPicker() async {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF171717),
-      builder: (context) {
-        return SafeArea(
-          child: StreamBuilder<Tracks>(
-            stream: player.stream.tracks,
-            initialData: player.state.tracks,
-            builder: (context, snapshot) {
-              final embedded = snapshot.data?.audio ?? const <AudioTrack>[];
-              return ListView(
-                shrinkWrap: true,
-                children: [
-                  const ListTile(
-                    title: Text(
-                      'Ses Dili',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                    ),
+      builder: (context) => SafeArea(
+        child: StreamBuilder<Tracks>(
+          stream: player.stream.tracks,
+          initialData: player.state.tracks,
+          builder: (context, snapshot) {
+            final embedded = snapshot.data?.audio ?? const <AudioTrack>[];
+            return ListView(
+              shrinkWrap: true,
+              children: [
+                const ListTile(
+                  title: Text(
+                    'Ses Dili',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                   ),
-                  for (final track in embedded)
-                    ListTile(
-                      leading: const Icon(Icons.audiotrack_rounded),
-                      title: Text(_trackLabel(track)),
-                      onTap: () async {
-                        await player.setAudioTrack(track);
-                        if (context.mounted) Navigator.pop(context);
-                      },
-                    ),
-                  for (final track in widget.media.audioTracks)
-                    ListTile(
-                      leading: const Icon(Icons.link_rounded),
-                      title: Text(track.label),
-                      subtitle: Text('${track.language} · harici ses'),
-                      onTap: () async {
-                        await player.setAudioTrack(
-                          AudioTrack.uri(
-                            track.url,
-                            title: track.label,
-                            language: track.language,
-                          ),
-                        );
-                        if (context.mounted) Navigator.pop(context);
-                      },
-                    ),
-                ],
-              );
-            },
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _showSubtitleTracks() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFF171717),
-      builder: (context) {
-        return SafeArea(
-          child: StreamBuilder<Tracks>(
-            stream: player.stream.tracks,
-            initialData: player.state.tracks,
-            builder: (context, snapshot) {
-              final embedded = snapshot.data?.subtitle ?? const <SubtitleTrack>[];
-              return ListView(
-                shrinkWrap: true,
-                children: [
-                  const ListTile(
-                    title: Text(
-                      'Altyazı',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                    ),
-                  ),
+                ),
+                for (final track in embedded)
                   ListTile(
-                    leading: const Icon(Icons.subtitles_off_rounded),
-                    title: const Text('Kapalı'),
+                    leading: const Icon(Icons.audiotrack_rounded),
+                    title: Text(audioLabel(track)),
                     onTap: () async {
-                      await player.setSubtitleTrack(SubtitleTrack.no());
+                      await player.setAudioTrack(track);
                       if (context.mounted) Navigator.pop(context);
                     },
                   ),
-                  for (final track in embedded)
-                    ListTile(
-                      leading: const Icon(Icons.subtitles_rounded),
-                      title: Text(_trackLabel(track)),
-                      onTap: () async {
-                        await player.setSubtitleTrack(track);
-                        if (context.mounted) Navigator.pop(context);
-                      },
-                    ),
-                  for (final track in widget.media.subtitleTracks)
-                    ListTile(
-                      leading: const Icon(Icons.link_rounded),
-                      title: Text(track.label),
-                      subtitle: Text('${track.language} · harici altyazı'),
-                      onTap: () async {
-                        await player.setSubtitleTrack(
-                          SubtitleTrack.uri(
-                            track.url,
-                            title: track.label,
-                            language: track.language,
-                          ),
-                        );
-                        if (context.mounted) Navigator.pop(context);
-                      },
-                    ),
-                ],
-              );
-            },
-          ),
-        );
-      },
+                for (final track in widget.playable.media.audioTracks)
+                  ListTile(
+                    leading: const Icon(Icons.link_rounded),
+                    title: Text(track.label),
+                    subtitle: Text('${track.language} · harici ses'),
+                    onTap: () async {
+                      await player.setAudioTrack(
+                        AudioTrack.uri(
+                          track.url,
+                          title: track.label,
+                          language: track.language,
+                        ),
+                      );
+                      if (context.mounted) Navigator.pop(context);
+                    },
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> showSubtitlePicker() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF171717),
+      builder: (context) => SafeArea(
+        child: StreamBuilder<Tracks>(
+          stream: player.stream.tracks,
+          initialData: player.state.tracks,
+          builder: (context, snapshot) {
+            final embedded = snapshot.data?.subtitle ?? const <SubtitleTrack>[];
+            return ListView(
+              shrinkWrap: true,
+              children: [
+                const ListTile(
+                  title: Text(
+                    'Altyazı',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.subtitles_off_rounded),
+                  title: const Text('Kapalı'),
+                  onTap: () async {
+                    await player.setSubtitleTrack(SubtitleTrack.no());
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                ),
+                for (final track in embedded)
+                  ListTile(
+                    leading: const Icon(Icons.subtitles_rounded),
+                    title: Text(subtitleLabel(track)),
+                    onTap: () async {
+                      await player.setSubtitleTrack(track);
+                      if (context.mounted) Navigator.pop(context);
+                    },
+                  ),
+                for (final track in widget.playable.media.subtitleTracks)
+                  ListTile(
+                    leading: const Icon(Icons.link_rounded),
+                    title: Text(track.label),
+                    subtitle: Text('${track.language} · harici altyazı'),
+                    onTap: () async {
+                      await player.setSubtitleTrack(
+                        SubtitleTrack.uri(
+                          track.url,
+                          title: track.label,
+                          language: track.language,
+                        ),
+                      );
+                      if (context.mounted) Navigator.pop(context);
+                    },
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -745,16 +699,16 @@ class _PlayerPageState extends State<PlayerPage> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: Text(widget.title, overflow: TextOverflow.ellipsis),
+        title: Text(widget.playable.title, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
             tooltip: 'Ses dili',
-            onPressed: _showAudioTracks,
+            onPressed: showAudioPicker,
             icon: const Icon(Icons.audiotrack_rounded),
           ),
           IconButton(
             tooltip: 'Altyazı',
-            onPressed: _showSubtitleTracks,
+            onPressed: showSubtitlePicker,
             icon: const Icon(Icons.subtitles_rounded),
           ),
         ],
@@ -763,24 +717,22 @@ class _PlayerPageState extends State<PlayerPage> {
         fit: StackFit.expand,
         children: [
           Center(
-            child: AspectRatio(
+            child: Video(
+              controller: controller,
               aspectRatio: 16 / 9,
-              child: Video(
-                controller: controller,
-                subtitleViewConfiguration: const SubtitleViewConfiguration(
-                  style: TextStyle(
-                    height: 1.35,
-                    fontSize: 23,
-                    color: Colors.white,
-                    backgroundColor: Color(0x99000000),
-                    fontWeight: FontWeight.w600,
-                  ),
-                  padding: EdgeInsets.fromLTRB(22, 12, 22, 34),
+              subtitleViewConfiguration: const SubtitleViewConfiguration(
+                style: TextStyle(
+                  height: 1.35,
+                  fontSize: 23,
+                  color: Colors.white,
+                  backgroundColor: Color(0x99000000),
+                  fontWeight: FontWeight.w600,
                 ),
+                padding: EdgeInsets.fromLTRB(22, 12, 22, 34),
               ),
             ),
           ),
-          if (error != null)
+          if (playbackError != null)
             Center(
               child: Card(
                 margin: const EdgeInsets.all(24),
@@ -788,12 +740,8 @@ class _PlayerPageState extends State<PlayerPage> {
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child: Text(
-                      error!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white),
-                    ),
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: Text(playbackError!, textAlign: TextAlign.center),
                   ),
                 ),
               ),
@@ -804,55 +752,50 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 }
 
-class CatalogSearchDelegate extends SearchDelegate<void> {
-  CatalogSearchDelegate(this.items);
+class ContentSearch extends SearchDelegate<void> {
+  ContentSearch(this.items);
 
   final List<CatalogItem> items;
 
   @override
-  ThemeData appBarTheme(BuildContext context) => Theme.of(context);
-
-  @override
   List<Widget>? buildActions(BuildContext context) => [
-        IconButton(onPressed: () => query = '', icon: const Icon(Icons.clear)),
+        IconButton(icon: const Icon(Icons.clear), onPressed: () => query = ''),
       ];
 
   @override
   Widget? buildLeading(BuildContext context) => IconButton(
-        onPressed: () => close(context, null),
         icon: const Icon(Icons.arrow_back),
+        onPressed: () => close(context, null),
       );
 
   @override
-  Widget buildResults(BuildContext context) => _results(context);
+  Widget buildResults(BuildContext context) => results(context);
 
   @override
-  Widget buildSuggestions(BuildContext context) => _results(context);
+  Widget buildSuggestions(BuildContext context) => results(context);
 
-  Widget _results(BuildContext context) {
-    final normalized = query.toLowerCase().trim();
-    final results = items
-        .where(
-          (item) =>
-              normalized.isEmpty ||
-              item.title.toLowerCase().contains(normalized) ||
-              item.genres.any((genre) => genre.toLowerCase().contains(normalized)),
-        )
-        .toList();
+  Widget results(BuildContext context) {
+    final term = query.trim().toLowerCase();
+    final matches = items.where((item) {
+      return term.isEmpty ||
+          item.title.toLowerCase().contains(term) ||
+          item.genres.any((genre) => genre.toLowerCase().contains(term));
+    }).toList();
+
     return ListView.builder(
-      itemCount: results.length,
+      itemCount: matches.length,
       itemBuilder: (context, index) {
-        final item = results[index];
+        final item = matches[index];
         return ListTile(
           leading: SizedBox(
-            width: 46,
-            child: NetworkArt(url: item.poster, fit: BoxFit.cover),
+            width: 48,
+            child: NetworkArtwork(url: item.poster, fit: BoxFit.cover),
           ),
           title: Text(item.title),
-          subtitle: Text(item.type == 'series' ? 'Dizi' : 'Film'),
+          subtitle: Text(item.type == ContentType.series ? 'Dizi' : 'Film'),
           onTap: () {
             close(context, null);
-            openItem(context, item);
+            _openDetails(context, item);
           },
         );
       },
@@ -860,35 +803,42 @@ class CatalogSearchDelegate extends SearchDelegate<void> {
   }
 }
 
-class NetworkArt extends StatelessWidget {
-  const NetworkArt({super.key, required this.url, required this.fit});
+class NetworkArtwork extends StatelessWidget {
+  const NetworkArtwork({super.key, required this.url, required this.fit});
 
   final String url;
   final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
-    if (url.isEmpty) {
-      return const ColoredBox(
-        color: Color(0xFF202020),
-        child: Center(child: Icon(Icons.movie_creation_outlined, size: 44)),
-      );
-    }
+    if (url.isEmpty) return const ArtworkFallback();
     return Image.network(
       url,
       fit: fit,
-      errorBuilder: (_, __, ___) => const ColoredBox(
-        color: Color(0xFF202020),
-        child: Center(child: Icon(Icons.broken_image_outlined, size: 40)),
-      ),
-      loadingBuilder: (context, child, progress) =>
-          progress == null ? child : const ColoredBox(color: Color(0xFF151515)),
+      errorBuilder: (_, __, ___) => const ArtworkFallback(),
+      loadingBuilder: (context, child, progress) {
+        return progress == null
+            ? child
+            : const ColoredBox(color: Color(0xFF151515));
+      },
     );
   }
 }
 
-class _LoadingScreen extends StatelessWidget {
-  const _LoadingScreen();
+class ArtworkFallback extends StatelessWidget {
+  const ArtworkFallback({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const ColoredBox(
+      color: Color(0xFF202020),
+      child: Center(child: Icon(Icons.movie_creation_outlined, size: 44)),
+    );
+  }
+}
+
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -901,8 +851,8 @@ class _LoadingScreen extends StatelessWidget {
               'FILMSTORE',
               style: TextStyle(
                 color: Color(0xFFE50914),
+                fontSize: 34,
                 fontWeight: FontWeight.w900,
-                fontSize: 32,
                 letterSpacing: 2,
               ),
             ),
@@ -915,10 +865,14 @@ class _LoadingScreen extends StatelessWidget {
   }
 }
 
-class _ErrorScreen extends StatelessWidget {
-  const _ErrorScreen({required this.error, required this.onRetry});
+class ErrorScreen extends StatelessWidget {
+  const ErrorScreen({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
 
-  final String error;
+  final String message;
   final VoidCallback onRetry;
 
   @override
@@ -932,18 +886,18 @@ class _ErrorScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.cloud_off_rounded, size: 56),
+                const Icon(Icons.cloud_off_rounded, size: 58),
                 const SizedBox(height: 16),
                 const Text(
                   'Katalog yüklenemedi',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
-                Text(error, textAlign: TextAlign.center),
+                Text(message, textAlign: TextAlign.center),
                 const SizedBox(height: 18),
                 FilledButton.icon(
                   onPressed: onRetry,
-                  icon: const Icon(Icons.refresh),
+                  icon: const Icon(Icons.refresh_rounded),
                   label: const Text('Tekrar Dene'),
                 ),
               ],
@@ -955,6 +909,18 @@ class _ErrorScreen extends StatelessWidget {
   }
 }
 
+Future<void> _openDetails(BuildContext context, CatalogItem item) async {
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => DetailsScreen(item: item)),
+  );
+}
+
+Future<void> _openPlayer(BuildContext context, Playable playable) async {
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => PlayerScreen(playable: playable)),
+  );
+}
+
 class CatalogService {
   static Future<Catalog> load() async {
     final response = await http
@@ -963,40 +929,34 @@ class CatalogService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('HTTP ${response.statusCode}: $catalogUrl');
     }
-    return Catalog.fromJson(jsonDecode(utf8.decode(response.bodyBytes)));
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    return Catalog.fromJson((decoded as Map).cast<String, dynamic>());
   }
 }
 
 class Catalog {
-  Catalog({required this.brand, required this.items});
+  Catalog({required this.brandName, required this.items});
 
-  final Brand brand;
+  final String brandName;
   final List<CatalogItem> items;
 
-  factory Catalog.fromJson(Map<String, dynamic> json) => Catalog(
-        brand: Brand.fromJson((json['brand'] as Map?)?.cast<String, dynamic>() ?? {}),
-        items: ((json['items'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((item) => CatalogItem.fromJson(item.cast<String, dynamic>()))
-            .toList(),
-      );
+  factory Catalog.fromJson(Map<String, dynamic> json) {
+    final brand = (json['brand'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final rawItems = (json['items'] as List?) ?? const [];
+    return Catalog(
+      brandName: brand['name']?.toString() ?? 'FILMSTORE',
+      items: rawItems
+          .whereType<Map>()
+          .map((item) => CatalogItem.fromJson(item.cast<String, dynamic>()))
+          .toList(),
+    );
+  }
 }
 
-class Brand {
-  Brand({required this.name, required this.tagline});
-
-  final String name;
-  final String tagline;
-
-  factory Brand.fromJson(Map<String, dynamic> json) => Brand(
-        name: json['name']?.toString() ?? 'FILMSTORE',
-        tagline: json['tagline']?.toString() ?? '',
-      );
-}
+enum ContentType { movie, series }
 
 class CatalogItem {
   CatalogItem({
-    required this.id,
     required this.type,
     required this.title,
     required this.overview,
@@ -1011,8 +971,7 @@ class CatalogItem {
     required this.seasons,
   });
 
-  final String id;
-  final String type;
+  final ContentType type;
   final String title;
   final String overview;
   final int year;
@@ -1025,59 +984,70 @@ class CatalogItem {
   final MediaSource? media;
   final List<Season> seasons;
 
-  PlayableMedia? get firstPlayable {
-    if (type == 'movie' && media != null && media!.videoUrl.isNotEmpty) {
-      return PlayableMedia(title: title, media: media!);
+  String get metaLine => [
+        if (year > 0) '$year',
+        type == ContentType.series ? 'Dizi' : 'Film',
+        if (rating > 0) '★ ${rating.toStringAsFixed(1)}',
+        if (runtimeMinutes > 0) '$runtimeMinutes dk',
+        ...genres.take(2),
+      ].join('  •  ');
+
+  Playable? get firstPlayable {
+    if (type == ContentType.movie && media?.videoUrl.isNotEmpty == true) {
+      return Playable(title: title, media: media!);
     }
     for (final season in seasons) {
       for (final episode in season.episodes) {
         if (episode.media.videoUrl.isNotEmpty) {
-          return PlayableMedia(title: episode.title, media: episode.media);
+          return Playable(title: episode.title, media: episode.media);
         }
       }
     }
     return null;
   }
 
-  factory CatalogItem.fromJson(Map<String, dynamic> json) => CatalogItem(
-        id: json['id']?.toString() ?? '',
-        type: json['type']?.toString() ?? 'movie',
-        title: json['title']?.toString() ?? 'Adsız',
-        overview: json['overview']?.toString() ?? '',
-        year: _toInt(json['year']),
-        runtimeMinutes: _toInt(json['runtimeMinutes']),
-        rating: _toDouble(json['rating']),
-        genres: ((json['genres'] as List?) ?? const [])
-            .map((value) => value.toString())
-            .toList(),
-        featured: json['featured'] == true,
-        poster: json['poster']?.toString() ?? '',
-        backdrop: json['backdrop']?.toString() ?? '',
-        media: json['media'] is Map
-            ? MediaSource.fromJson((json['media'] as Map).cast<String, dynamic>())
-            : null,
-        seasons: ((json['seasons'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((value) => Season.fromJson(value.cast<String, dynamic>()))
-            .toList(),
-      );
+  factory CatalogItem.fromJson(Map<String, dynamic> json) {
+    return CatalogItem(
+      type: json['type']?.toString() == 'series'
+          ? ContentType.series
+          : ContentType.movie,
+      title: json['title']?.toString() ?? 'Adsız',
+      overview: json['overview']?.toString() ?? '',
+      year: _asInt(json['year']),
+      runtimeMinutes: _asInt(json['runtimeMinutes']),
+      rating: _asDouble(json['rating']),
+      genres: ((json['genres'] as List?) ?? const [])
+          .map((value) => value.toString())
+          .toList(),
+      featured: json['featured'] == true,
+      poster: json['poster']?.toString() ?? '',
+      backdrop: json['backdrop']?.toString() ?? '',
+      media: json['media'] is Map
+          ? MediaSource.fromJson((json['media'] as Map).cast<String, dynamic>())
+          : null,
+      seasons: ((json['seasons'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((value) => Season.fromJson(value.cast<String, dynamic>()))
+          .toList(),
+    );
+  }
 }
 
 class Season {
-  Season({required this.number, required this.title, required this.episodes});
+  Season({required this.title, required this.episodes});
 
-  final int number;
   final String title;
   final List<Episode> episodes;
 
-  factory Season.fromJson(Map<String, dynamic> json) => Season(
-        number: _toInt(json['number']),
-        title: json['title']?.toString() ?? 'Sezon',
-        episodes: ((json['episodes'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((value) => Episode.fromJson(value.cast<String, dynamic>()))
-            .toList(),
-      );
+  factory Season.fromJson(Map<String, dynamic> json) {
+    return Season(
+      title: json['title']?.toString() ?? 'Sezon',
+      episodes: ((json['episodes'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((value) => Episode.fromJson(value.cast<String, dynamic>()))
+          .toList(),
+    );
+  }
 }
 
 class Episode {
@@ -1086,7 +1056,6 @@ class Episode {
     required this.title,
     required this.overview,
     required this.still,
-    required this.runtimeMinutes,
     required this.media,
   });
 
@@ -1094,23 +1063,23 @@ class Episode {
   final String title;
   final String overview;
   final String still;
-  final int runtimeMinutes;
   final MediaSource media;
 
-  factory Episode.fromJson(Map<String, dynamic> json) => Episode(
-        number: _toInt(json['number']),
-        title: json['title']?.toString() ?? 'Bölüm',
-        overview: json['overview']?.toString() ?? '',
-        still: json['still']?.toString() ?? '',
-        runtimeMinutes: _toInt(json['runtimeMinutes']),
-        media: MediaSource.fromJson(
-          (json['media'] as Map?)?.cast<String, dynamic>() ?? {},
-        ),
-      );
+  factory Episode.fromJson(Map<String, dynamic> json) {
+    return Episode(
+      number: _asInt(json['number']),
+      title: json['title']?.toString() ?? 'Bölüm',
+      overview: json['overview']?.toString() ?? '',
+      still: json['still']?.toString() ?? '',
+      media: MediaSource.fromJson(
+        (json['media'] as Map?)?.cast<String, dynamic>() ?? const {},
+      ),
+    );
+  }
 }
 
-class PlayableMedia {
-  PlayableMedia({required this.title, required this.media});
+class Playable {
+  Playable({required this.title, required this.media});
 
   final String title;
   final MediaSource media;
@@ -1118,29 +1087,28 @@ class PlayableMedia {
 
 class MediaSource {
   MediaSource({
-    required this.container,
     required this.videoUrl,
     required this.audioTracks,
     required this.subtitleTracks,
   });
 
-  final String container;
   final String videoUrl;
   final List<ExternalTrack> audioTracks;
   final List<ExternalTrack> subtitleTracks;
 
-  factory MediaSource.fromJson(Map<String, dynamic> json) => MediaSource(
-        container: json['container']?.toString() ?? 'other',
-        videoUrl: json['videoUrl']?.toString() ?? '',
-        audioTracks: ((json['audioTracks'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((value) => ExternalTrack.fromJson(value.cast<String, dynamic>()))
-            .toList(),
-        subtitleTracks: ((json['subtitleTracks'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((value) => ExternalTrack.fromJson(value.cast<String, dynamic>()))
-            .toList(),
-      );
+  factory MediaSource.fromJson(Map<String, dynamic> json) {
+    return MediaSource(
+      videoUrl: json['videoUrl']?.toString() ?? '',
+      audioTracks: ((json['audioTracks'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((value) => ExternalTrack.fromJson(value.cast<String, dynamic>()))
+          .toList(),
+      subtitleTracks: ((json['subtitleTracks'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((value) => ExternalTrack.fromJson(value.cast<String, dynamic>()))
+          .toList(),
+    );
+  }
 }
 
 class ExternalTrack {
@@ -1156,24 +1124,31 @@ class ExternalTrack {
   final String url;
   final bool isDefault;
 
-  factory ExternalTrack.fromJson(Map<String, dynamic> json) => ExternalTrack(
-        language: json['language']?.toString() ?? 'und',
-        label: json['label']?.toString() ?? 'Track',
-        url: json['url']?.toString() ?? '',
-        isDefault: json['default'] == true,
-      );
+  factory ExternalTrack.fromJson(Map<String, dynamic> json) {
+    return ExternalTrack(
+      language: json['language']?.toString() ?? 'und',
+      label: json['label']?.toString() ?? 'Track',
+      url: json['url']?.toString() ?? '',
+      isDefault: json['default'] == true,
+    );
+  }
 }
 
-int _toInt(dynamic value) {
+int _asInt(dynamic value) {
   if (value is int) return value;
   return int.tryParse(value?.toString() ?? '') ?? 0;
 }
 
-double _toDouble(dynamic value) {
+double _asDouble(dynamic value) {
   if (value is num) return value.toDouble();
   return double.tryParse(value?.toString() ?? '') ?? 0;
 }
 
-extension FirstOrNull<T> on Iterable<T> {
-  T? get firstOrNull => isEmpty ? null : first;
+extension IterableLookup<T> on Iterable<T> {
+  T? firstWhereOrNull(bool Function(T value) test) {
+    for (final value in this) {
+      if (test(value)) return value;
+    }
+    return null;
+  }
 }
