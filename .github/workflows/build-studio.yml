@@ -1,0 +1,78 @@
+name: Build Studio
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/studio/**"
+      - "tools/**"
+      - ".github/workflows/build-studio.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate platform folders
+        working-directory: apps/studio
+        run: flutter create --platforms=android,windows --org com.filmstore --project-name filmstore_studio .
+      - name: Configure Android
+        shell: python
+        run: |
+          from pathlib import Path
+          manifest = Path("apps/studio/android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          permission = '<uses-permission android:name="android.permission.INTERNET"/>'
+          if permission not in text:
+              close = text.find(">")
+              text = text[:close+1] + "\n    " + permission + text[close+1:]
+              manifest.write_text(text, encoding="utf-8")
+          gradle = Path("apps/studio/android/app/build.gradle.kts")
+          value = gradle.read_text(encoding="utf-8")
+          value = value.replace("minSdk = flutter.minSdkVersion", "minSdk = 23")
+          gradle.write_text(value, encoding="utf-8")
+      - working-directory: apps/studio
+        run: flutter pub get
+      - working-directory: apps/studio
+        run: flutter analyze
+      - working-directory: apps/studio
+        run: flutter build apk --release --split-per-abi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: filmstore-studio-android
+          path: apps/studio/build/app/outputs/flutter-apk/*.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate platform folders
+        working-directory: apps/studio
+        run: flutter create --platforms=android,windows --org com.filmstore --project-name filmstore_studio .
+      - working-directory: apps/studio
+        run: flutter pub get
+      - working-directory: apps/studio
+        run: flutter analyze
+      - working-directory: apps/studio
+        run: flutter build windows --release
+      - name: Add desktop uploader
+        shell: pwsh
+        run: |
+          Copy-Item tools/filmstore_uploader.py apps/studio/build/windows/x64/runner/Release/filmstore_uploader.py
+          Set-Content -Path apps/studio/build/windows/x64/runner/Release/install-uploader.txt -Value "Run: python -m pip install -U huggingface_hub"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: filmstore-studio-windows
+          path: apps/studio/build/windows/x64/runner/Release/**
