@@ -84,7 +84,7 @@ class _StudioShellState extends State<StudioShell> {
     }
   }
 
-  Future<void> _publishCatalog() async {
+  Future<void> _publishCatalog({bool throwOnError = false}) async {
     try {
       final updated = _cloneMap(catalog);
       updated['updatedAt'] = DateTime.now().toUtc().toIso8601String();
@@ -97,6 +97,7 @@ class _StudioShellState extends State<StudioShell> {
       });
     } catch (error) {
       if (mounted) setState(() => banner = 'Yayınlama hatası: $error');
+      if (throwOnError) rethrow;
     }
   }
 
@@ -127,6 +128,164 @@ class _StudioShellState extends State<StudioShell> {
     });
   }
 
+  List<CatalogMediaTarget> _mediaTargets() {
+    final result = <CatalogMediaTarget>[];
+    final items = (catalog['items'] as List?) ?? const [];
+    for (final rawItem in items) {
+      if (rawItem is! Map) continue;
+      final item = rawItem.cast<String, dynamic>();
+      final id = item['id']?.toString() ?? '';
+      final title = item['title']?.toString() ?? 'Adsız';
+      if (id.isEmpty) continue;
+
+      if (item['type']?.toString() == 'movie') {
+        result.add(
+          CatalogMediaTarget(
+            key: 'movie|$id',
+            label: '$title • Film',
+            type: CatalogTargetType.movie,
+            itemId: id,
+          ),
+        );
+        continue;
+      }
+
+      final seasons = (item['seasons'] as List?) ?? const [];
+      for (final rawSeason in seasons) {
+        if (rawSeason is! Map) continue;
+        final season = rawSeason.cast<String, dynamic>();
+        final seasonNumber = _asInt(season['number']);
+        final episodes = (season['episodes'] as List?) ?? const [];
+        for (final rawEpisode in episodes) {
+          if (rawEpisode is! Map) continue;
+          final episode = rawEpisode.cast<String, dynamic>();
+          final episodeNumber = _asInt(episode['number']);
+          final episodeTitle = episode['title']?.toString() ?? 'Bölüm';
+          result.add(
+            CatalogMediaTarget(
+              key: 'episode|$id|$seasonNumber|$episodeNumber',
+              label: '$title • S${seasonNumber.toString().padLeft(2, '0')}'
+                  'E${episodeNumber.toString().padLeft(2, '0')} • $episodeTitle',
+              type: CatalogTargetType.episode,
+              itemId: id,
+              seasonNumber: seasonNumber,
+              episodeNumber: episodeNumber,
+            ),
+          );
+        }
+      }
+    }
+    return result;
+  }
+
+  Future<void> _attachAndPublish(MediaAttachment attachment) async {
+    final updated = _cloneMap(catalog);
+    final items = (updated['items'] as List?) ?? const [];
+    Map<String, dynamic>? item;
+
+    for (final candidate in items) {
+      if (candidate is Map && candidate['id'] == attachment.target.itemId) {
+        item = candidate.cast<String, dynamic>();
+        break;
+      }
+    }
+    if (item == null) {
+      throw StateError('Katalog hedefi bulunamadı: ${attachment.target.itemId}');
+    }
+
+    Map<String, dynamic> media;
+    if (attachment.target.type == CatalogTargetType.movie) {
+      media = _mediaMap(item['media']);
+      item['media'] = media;
+    } else {
+      Map<String, dynamic>? episode;
+      final seasons = (item['seasons'] as List?) ?? const [];
+      for (final rawSeason in seasons) {
+        if (rawSeason is! Map) continue;
+        final season = rawSeason.cast<String, dynamic>();
+        if (_asInt(season['number']) != attachment.target.seasonNumber) continue;
+        final episodes = (season['episodes'] as List?) ?? const [];
+        for (final rawEpisode in episodes) {
+          if (rawEpisode is Map &&
+              _asInt(rawEpisode['number']) == attachment.target.episodeNumber) {
+            episode = rawEpisode.cast<String, dynamic>();
+            break;
+          }
+        }
+      }
+      if (episode == null) {
+        throw StateError('Seçilen dizi bölümü katalogda bulunamadı.');
+      }
+      media = _mediaMap(episode['media']);
+      episode['media'] = media;
+    }
+
+    switch (attachment.kind) {
+      case MediaAttachmentKind.video:
+        media['container'] = attachment.container;
+        media['videoUrl'] = attachment.url;
+      case MediaAttachmentKind.audio:
+        media['audioTracks'] = _upsertTrack(
+          media['audioTracks'],
+          attachment,
+        );
+      case MediaAttachmentKind.subtitle:
+        media['subtitleTracks'] = _upsertTrack(
+          media['subtitleTracks'],
+          attachment,
+        );
+    }
+
+    updated['updatedAt'] = DateTime.now().toUtc().toIso8601String();
+    if (!mounted) return;
+    setState(() {
+      catalog = updated;
+      banner = '${attachment.target.label} medya bağlantısı güncellendi.';
+    });
+    await _publishCatalog(throwOnError: true);
+  }
+
+  Map<String, dynamic> _mediaMap(dynamic value) {
+    final media = value is Map
+        ? value.cast<String, dynamic>()
+        : <String, dynamic>{};
+    media.putIfAbsent('container', () => 'other');
+    media.putIfAbsent('videoUrl', () => '');
+    media.putIfAbsent('audioTracks', () => <dynamic>[]);
+    media.putIfAbsent('subtitleTracks', () => <dynamic>[]);
+    return media;
+  }
+
+  List<dynamic> _upsertTrack(dynamic current, MediaAttachment attachment) {
+    final tracks = ((current as List?) ?? const <dynamic>[])
+        .map((track) => track is Map ? Map<String, dynamic>.from(track) : track)
+        .toList();
+
+    if (attachment.isDefault) {
+      for (final track in tracks) {
+        if (track is Map<String, dynamic>) track['default'] = false;
+      }
+    }
+
+    final value = <String, dynamic>{
+      'language': attachment.language,
+      'label': attachment.label,
+      'url': attachment.url,
+      'default': attachment.isDefault,
+    };
+    final index = tracks.indexWhere(
+      (track) => track is Map &&
+          track['language'] == attachment.language &&
+          track['label'] == attachment.label,
+    );
+    if (index >= 0) {
+      tracks[index] = value;
+    } else {
+      tracks.add(value);
+    }
+    return tracks;
+  }
+
   Future<void> _saveConfig(StudioConfig value) async {
     try {
       await settings.write(value);
@@ -144,6 +303,12 @@ class _StudioShellState extends State<StudioShell> {
     return (jsonDecode(jsonEncode(value)) as Map).cast<String, dynamic>();
   }
 
+  int _asInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (booting) {
@@ -155,10 +320,14 @@ class _StudioShellState extends State<StudioShell> {
         catalog: catalog,
         onCatalogChanged: _replaceCatalog,
         onLoad: _loadCatalog,
-        onPublish: _publishCatalog,
+        onPublish: () => _publishCatalog(),
       ),
       MetadataImportPage(config: config, onAdd: _addImported),
-      UploadPlannerPage(config: config),
+      UploadPlannerPage(
+        config: config,
+        targets: _mediaTargets(),
+        onAttachAndPublish: _attachAndPublish,
+      ),
       SettingsPage(config: config, onSave: _saveConfig),
     ];
 
@@ -190,7 +359,7 @@ class _StudioShellState extends State<StudioShell> {
           ),
           IconButton(
             tooltip: 'GitHub’a yayınla',
-            onPressed: _publishCatalog,
+            onPressed: () => _publishCatalog(),
             icon: const Icon(Icons.cloud_upload_rounded),
           ),
           const SizedBox(width: 4),
