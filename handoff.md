@@ -1,90 +1,121 @@
-# Handoff — 2026-08-06
+# Filmstore Handoff — 6 Ağustos 2026
 
-## Completed in this milestone
+## Bu aşamada tamamlananlar
 
-### Viewer
-- Flutter codebase targeting Android and Windows.
-- Netflix-inspired dark browsing interface with featured hero, horizontal rails, search, movie/series details and episode selection.
-- Remote GitHub JSON catalog loading.
-- `media_kit` playback for HTTP media.
-- MKV/MP4/HLS catalog support.
-- Embedded audio/subtitle track selection.
-- External audio and subtitle selection from the catalog.
-- Clear playback and catalog error states.
-- Continue-watching position is intentionally postponed until the first playback test confirms the chosen storage URLs and seek/range behavior.
+### Viewer — Android ve Windows
 
-### Studio
-- Flutter codebase targeting Android and Windows.
-- Secure local settings storage for tokens.
-- IMDb URL or `tt...` ID parsing.
-- TMDB `/find` import for movie or TV metadata.
-- TV season and episode metadata import.
-- Draft catalog editor/export.
-- GitHub catalog publishing through the GitHub Contents API.
-- Media upload queue UI and generated desktop uploader command.
-- Android Studio can manage metadata/catalog and select files. Very large movie upload is delegated to the desktop Xet uploader because Hugging Face's official robust path uses `huggingface_hub` + Xet, for which there is no maintained Flutter/Dart Xet SDK.
+- Flutter tabanlı ortak kaynak kodu.
+- Netflix esintili koyu arayüz.
+- Öne çıkan yapım alanı, yatay içerik rafları ve arama.
+- Film/dizi detay ekranı.
+- Sezon ve bölüm seçimi.
+- GitHub’daki `catalog/catalog.json` dosyasını uzaktan okuma.
+- `media_kit` ile HTTP üzerinden oynatma.
+- MKV, MP4 ve HLS kaynaklarının katalogda tanımlanması.
+- MKV içindeki gömülü ses ve altyazı parçalarını değiştirme.
+- Harici ses ve altyazı URL’lerini değiştirme.
+- Altyazıyı kapatma.
+- Katalog ve oynatma hata ekranları.
 
-### Infrastructure
-- GitHub Actions definitions for Android and Windows Viewer artifacts.
-- GitHub Actions definitions for Android and Windows Studio artifacts.
-- Catalog validation workflow.
-- JSON Schema and sample catalog.
-- Desktop Hugging Face/Xet uploader using the official SDK.
-- Documentation and cross-platform test plan.
-- Draft validation PR: https://github.com/apexlions16/filmstore/pull/1
+### Studio — Android ve Windows
 
-## Build verification status
+- Flutter tabanlı ortak kaynak kodu ve modüler sayfa yapısı.
+- GitHub, TMDB ve Hugging Face tokenlarını güvenli cihaz depolamasında saklama.
+- IMDb bağlantısından veya `tt...` kimliğinden metadata içe aktarma.
+- TMDB üzerinden film/dizi, afiş, arka plan, oyuncu, sezon ve bölüm bilgilerini alma.
+- Katalog JSON editörü ve temel doğrulama.
+- GitHub Contents API ile `catalog/catalog.json` dosyasını commit etme.
+- GitHub yazma isteğinde `ref` sorgusunun yanlış taşınması sorunu düzeltildi.
+- IMDb’den eklenen yapımların katalog editöründe anında görünmesi için immutable kopyalama akışı eklendi.
+- Windows Studio’da klasör seçip resmi `huggingface_hub` + Xet yükleyicisini tek düğmeyle çalıştırma.
+- Windows yükleme çıktısını ve hatalarını Studio içinde gösterme.
+- Android Studio’da metadata ve katalog yönetimi.
 
-- The workflow files and artifact upload steps are committed.
-- A pull request was opened to trigger all four Flutter build jobs.
-- The connected GitHub interface did not expose a live workflow-run result during this session, so a successful APK/Windows artifact is **not claimed yet**.
-- Open the repository's **Actions** tab to see the live run. If GitHub displays an Actions enablement prompt, enable workflows once and rerun `Build Viewer` and `Build Studio` with **Run workflow**.
+### Altyapı
 
-## Configuration required by the owner
+- Viewer Android APK ve Windows ZIP workflow’u.
+- Studio Android APK ve Windows ZIP workflow’u.
+- Katalog JSON Schema doğrulama workflow’u.
+- Windows artifact içine `filmstore_uploader.py` ekleme.
+- Android Studio için minimum SDK 23.
+- Android güvenli depolama için `android:allowBackup="false"` ayarı.
+- Hugging Face/Xet masaüstü yükleyicisi.
+- Kurulum, mimari ve test belgeleri.
 
-1. Create a Hugging Face dataset repository, preferably named something like `apexlions16/filmstore-media`.
-2. Decide whether media will be public for the MVP.
-3. Create a TMDB API Read Access Token.
-4. Create a fine-grained GitHub token with **Contents: Read and write** only for `apexlions16/filmstore`.
-5. Open Studio → Settings and save:
-   - GitHub owner: `apexlions16`
-   - GitHub repository: `filmstore`
-   - GitHub branch: `main`
-   - Hugging Face dataset ID
-   - TMDB token
+## Doğrulanan kontroller
+
+- `tools/filmstore_uploader.py` Python sözdizimi kontrolünden geçti.
+- Mevcut `catalog/catalog.json`, Draft 2020-12 şemasına göre doğrulandı.
+- Güncel `media_kit` API belgeleriyle harici ses, harici altyazı, track seçimi ve `Video` parametreleri karşılaştırıldı.
+
+## Henüz doğrulanmayan bölüm
+
+- Bu çalışma ortamında Flutter/Dart SDK bulunmadığı için yerel APK veya Windows derlemesi çalıştırılamadı.
+- Draft doğrulama PR’ı açıldı: https://github.com/apexlions16/filmstore/pull/1
+- Bağlı GitHub aracı PR için sentetik merge commit’i oluşturdu fakat hiçbir workflow run göstermedi.
+- Bu nedenle başarılı APK/EXE üretildiği **iddia edilmiyor**.
+- Repository içindeki **Actions** sekmesini açın. GitHub bir etkinleştirme ekranı gösterirse Actions’ı etkinleştirin; ardından `Build Viewer` ve `Build Studio` workflow’larını **Run workflow** ile çalıştırın.
+
+Actions: https://github.com/apexlions16/filmstore/actions
+
+## İlk yapılandırma
+
+1. Hugging Face’te bir dataset repository oluşturun; öneri: `apexlions16/filmstore-media`.
+2. MVP sırasında medyanın public olup olmayacağına karar verin.
+3. TMDB Read Access Token oluşturun.
+4. Yalnızca `apexlions16/filmstore` için **Contents: Read and write** yetkili fine-grained GitHub token oluşturun.
+5. Windows’ta bir kez çalıştırın:
+
+```powershell
+python -m pip install -U huggingface_hub
+```
+
+6. Studio → Ayarlar bölümüne şunları girin:
+   - GitHub sahibi: `apexlions16`
+   - Repository: `filmstore`
+   - Branch: `main`
+   - Katalog yolu: `catalog/catalog.json`
    - GitHub token
-6. Add one real title using its IMDb link.
-7. Upload a short 30–60 second test MKV/MP4 before uploading full films.
-8. Publish the generated catalog and test Viewer on both Windows and Android.
+   - TMDB token
+   - Hugging Face dataset ID
+   - Hugging Face write token
+7. Önce 30–60 saniyelik bir test MKV veya MP4 yükleyin.
+8. IMDb bağlantısından bir yapımı içe aktarın.
+9. Hugging Face `resolve/main/...` URL’sini ilgili `videoUrl` alanına ekleyin.
+10. **Taslağa Uygula** ve ardından **Commit Et** düğmesini kullanın.
+11. Viewer’da oynatma, ileri sarma, ses dili ve altyazı değiştirmeyi test edin.
 
-## First tests
+## Özellikle test edilmesi gerekenler
 
-See [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md). The most important checks are:
+- Hugging Face URL’sinden MKV açılıyor mu?
+- İleri sarınca dosya baştan mı indiriliyor, yoksa HTTP range isteğiyle devam mı ediyor?
+- Türkçe ve diğer gömülü ses kanalları değişiyor mu?
+- Gömülü veya harici altyazı açılıp kapatılabiliyor mu?
+- Harici ses dosyası görüntüyle senkron mu?
+- Dizi sezonları ve bölümleri doğru sırada mı?
+- Windows ZIP eksiksiz çıkarıldığında uygulama açılıyor mu?
+- Android cihazın mimarisine uygun APK kuruluyor mu?
 
-- MKV starts from a Hugging Face `resolve/main/...` URL.
-- Seeking causes HTTP range requests and does not redownload from byte zero.
-- Embedded Turkish/English audio can be switched.
-- Embedded or external subtitles can be switched/off.
-- An episode can be selected and played.
-- GitHub Actions artifacts install and launch.
+Tam plan: [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md)
 
-## Known limitations / next milestone
+## Bilinen sınırlamalar
 
-- No user accounts, profiles, parental controls or watch-history sync.
-- No offline downloads yet.
-- No transcoding pipeline yet. Source files must already use device-friendly codecs.
-- No private-media gateway yet.
-- No automatic TMDB attribution footer yet.
-- Android large-file Xet upload needs either a native Rust bridge or a small upload service.
-- Windows builds are ZIP artifacts rather than signed MSIX/installer packages.
-- App icons, splash screens and final brand artwork are placeholders.
-- Real playback cannot be validated until a test media URL is entered.
+- Kullanıcı hesabı, profil ve izleme geçmişi senkronizasyonu yok.
+- Çevrimdışı indirme yok.
+- Otomatik FFmpeg dönüştürme/HLS üretimi yok.
+- Kaynak dosyanın codec uyumluluğu gerçek Android cihazlarda test edilmelidir.
+- Private Hugging Face medyası için güvenli oturum/signed URL gateway’i yok.
+- Android uygulamasında büyük Xet film yüklemesi yok; büyük dosyalar Windows Studio’dan yüklenir.
+- Windows artifact, imzalı kurulum paketi yerine ZIP’tir.
+- Son uygulama ikonu, splash ve marka görselleri placeholder durumundadır.
+- Gerçek medya URL’si olmadan uçtan uca oynatma doğrulanamaz.
 
-## Recommended next implementation order
+## Sonraki geliştirme sırası
 
-1. Validate real HF playback and finalize codecs.
-2. Add watch progress and profiles.
-3. Add FFmpeg packaging/transcoding presets and HLS fallback.
-4. Add authenticated media gateway for private content.
-5. Add Android background upload worker/native Xet bridge.
-6. Add signed Windows installers and Play Store-ready AAB.
+1. İlk gerçek HF videosuyla Android ve Windows oynatma testi.
+2. Codec/kap formatını kesinleştirme.
+3. İzleme ilerlemesi ve profiller.
+4. FFmpeg paketleme ve HLS kalite seçenekleri.
+5. Özel içerik için kimlik doğrulamalı medya gateway’i.
+6. Android native Xet köprüsü veya güvenli yükleme servisi.
+7. İmzalı Windows installer ve Play Store için AAB.
