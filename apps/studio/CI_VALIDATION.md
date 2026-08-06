@@ -1,3 +1,3 @@
 # CI validation marker
 
-This file triggers the Studio Android and Windows pull-request builds after the modular refactor.
+Triggers the final Studio automatic upload-binding flow, universal APK and Windows checksum build validation.
