@@ -1,3 +1,3 @@
 # CI validation marker
 
-This file exists only to trigger the Studio pull-request build before the first release.
+This file triggers the Studio Android and Windows pull-request builds after the modular refactor.
