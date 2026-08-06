@@ -7,6 +7,11 @@ on:
       - "apps/viewer/**"
       - "catalog/**"
       - ".github/workflows/build-viewer.yml"
+  pull_request:
+    paths:
+      - "apps/viewer/**"
+      - "catalog/**"
+      - ".github/workflows/build-viewer.yml"
   workflow_dispatch:
 
 permissions:
