@@ -1,0 +1,11 @@
+{
+  "githubOwner": "apexlions16",
+  "githubRepo": "filmstore",
+  "githubBranch": "main",
+  "catalogPath": "catalog/catalog.json",
+  "huggingFaceRepoId": "YOUR_HF_USERNAME/filmstore-media",
+  "huggingFaceRepoType": "dataset",
+  "tmdbReadToken": "DO_NOT_COMMIT",
+  "githubToken": "DO_NOT_COMMIT",
+  "huggingFaceToken": "DO_NOT_COMMIT"
+}
