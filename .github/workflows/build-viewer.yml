@@ -46,10 +46,15 @@ jobs:
         run: flutter analyze
       - working-directory: apps/viewer
         run: flutter build apk --release
+      - name: Create APK checksum
+        working-directory: apps/viewer/build/app/outputs/flutter-apk
+        run: sha256sum app-release.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: filmstore-viewer-android
-          path: apps/viewer/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            apps/viewer/build/app/outputs/flutter-apk/app-release.apk
+            apps/viewer/build/app/outputs/flutter-apk/SHA256SUMS.txt
           retention-days: 30
 
   windows:
@@ -69,6 +74,15 @@ jobs:
         run: flutter analyze
       - working-directory: apps/viewer
         run: flutter build windows --release
+      - name: Create Windows checksums
+        shell: pwsh
+        run: |
+          $root = Resolve-Path "apps/viewer/build/windows/x64/runner/Release"
+          Get-ChildItem $root -File -Recurse | ForEach-Object {
+            $relative = [System.IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/')
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $relative"
+          } | Set-Content "$root/SHA256SUMS.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: filmstore-viewer-windows
