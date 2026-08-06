@@ -1,57 +1,88 @@
 # Filmstore
 
-Filmstore is a self-hosted streaming platform for an independent filmmaker. The repository contains:
+Filmstore, bağımsız yapımlar için Netflix esintili bir yayın ve katalog sistemidir. Bu repository yalnızca uygulama kodunu, katalog verisini ve derleme otomasyonunu tutar; film dosyaları GitHub’a yüklenmez.
 
-- **Filmstore Viewer** — Android APK and Windows desktop viewer.
-- **Filmstore Studio** — Android APK and Windows desktop catalog/metadata manager.
-- **Hugging Face media storage** — video, optional external audio and subtitle files.
-- **GitHub catalog** — a versioned `catalog/catalog.json` consumed by the viewer.
-- **GitHub Actions** — reproducible Android and Windows builds.
+## Repository içeriği
 
-> Current milestone: **MVP foundation**. The viewer, multilingual track model, IMDb-link-to-TMDB importer, catalog editor, desktop Xet uploader and CI pipelines are included. See [`handoff.md`](handoff.md) for exactly what is ready and what must be configured/tested.
+- **Filmstore Viewer** — Android ve Windows izleyici uygulaması.
+- **Filmstore Studio** — Android ve Windows katalog/metadata uygulaması.
+- **Hugging Face medya katmanı** — video, harici ses ve altyazı dosyaları.
+- **GitHub katalog katmanı** — sürümlenen `catalog/catalog.json`.
+- **GitHub Actions** — Viewer ve Studio için APK ve Windows ZIP derlemeleri.
+- **`handoff.md`** — mevcut durum, eksikler ve test sırası.
 
-## Architecture
+> Durum: MVP kaynak kodu ve workflow tanımları `main` dalındadır. Derleme sonucunun gerçekten başarılı olduğu henüz doğrulanmadığı için hazır APK/EXE varmış gibi kabul edilmemelidir. Canlı durum için repository içindeki **Actions** sekmesini kontrol edin.
+
+## Mimari
 
 ```text
-IMDb URL ──extract tt-id──> TMDB API ──metadata/images──> Studio
-                                                     │
-Local media ──desktop Xet uploader──> Hugging Face  │
-                                                     ▼
-                                      GitHub catalog/catalog.json
-                                                     │
-                                                     ▼
-                              Viewer (Android + Windows)
+IMDb URL ── tt kimliği ──> TMDB API ── metadata/görsel ──> Studio
+                                                               │
+Windows Studio ── huggingface_hub + Xet ──> Hugging Face      │
+                                                               ▼
+                                               catalog/catalog.json
+                                                               │
+                                                               ▼
+                                         Viewer (Android + Windows)
 ```
 
-### Why this design?
+## Medya biçimleri
 
-- IMDb's official real-time API is an AWS Data Exchange product. The Studio therefore accepts an IMDb URL/ID, then uses TMDB's `/find/{imdb_id}` endpoint for practical metadata lookup.
-- `media_kit` is used for broad container/codec support and runtime audio/subtitle track selection.
-- MKV can be used as a single file when it contains all audio and subtitle tracks. MP4/HLS plus separate audio/subtitle URLs are also represented by the catalog.
-- Large uploads use the official `huggingface_hub`/Xet path on desktop instead of embedding a Hugging Face write token in a public CI workflow.
+### Tek MKV
 
-## Quick start
+Bir MKV içinde şunlar birlikte tutulabilir:
 
-1. Create a Hugging Face **dataset** repository for your media.
-2. Copy `config/studio.example.json` to a private local file and fill the values.
-3. Get a TMDB Read Access Token.
-4. In Studio, enter the GitHub repository, branch, TMDB token and Hugging Face dataset ID.
-5. For a first test, keep `catalog/catalog.json` unchanged and build the viewer.
-6. Trigger the GitHub Actions workflows:
-   - `Build Viewer`
-   - `Build Studio`
+- görüntü,
+- birden fazla dublaj/ses kanalı,
+- birden fazla altyazı.
 
-Artifacts contain:
-- Android APK
-- Windows ZIP
+Viewer, gömülü ses ve altyazı parçalarını çalışma sırasında seçebilir.
 
-## Local development
+### Ayrı dosyalar
 
-Flutter is generated per app so platform boilerplate does not need to be maintained manually:
+Katalog ayrıca şu yapıyı destekler:
+
+- ana MP4/MKV/HLS URL’si,
+- ayrı dil ses dosyaları,
+- ayrı SRT/VTT/ASS altyazı URL’leri.
+
+Bu yöntem, ana filmi tekrar paketlemeden yeni dil eklemeyi kolaylaştırır.
+
+## Metadata akışı
+
+Studio’ya IMDb bağlantısı veya `tt...` kimliği girilir. Studio IMDb sayfasını kazımak yerine:
+
+1. `tt` kimliğini çıkarır,
+2. TMDB `/find` ile eşleşmeyi bulur,
+3. film veya dizi detaylarını getirir,
+4. dizi ise sezon ve bölüm bilgilerini oluşturur,
+5. boş medya alanlarıyla katalog taslağına ekler.
+
+## Hızlı başlangıç
+
+1. Hugging Face’te bir **dataset repository** oluşturun; örnek: `apexlions16/filmstore-media`.
+2. TMDB Read Access Token oluşturun.
+3. `filmstore` repository’si için yalnızca **Contents: Read and write** yetkili fine-grained GitHub token oluşturun.
+4. GitHub **Actions** sekmesinden `Build Viewer` ve `Build Studio` workflow’larını çalıştırın.
+5. Windows Studio ZIP’ini eksiksiz çıkarın.
+6. Windows’ta bir kez çalıştırın:
+
+```powershell
+python -m pip install -U huggingface_hub
+```
+
+7. Studio → Ayarlar bölümüne GitHub, TMDB ve Hugging Face bilgilerini girin.
+8. Önce 30–60 saniyelik test videosu yükleyin.
+9. IMDb linkinden yapımı içe aktarın, medya URL’sini kataloğa ekleyin ve **Commit Et** düğmesini kullanın.
+10. Viewer’ı açıp oynatma, ileri sarma, ses dili ve altyazı değiştirmeyi test edin.
+
+## Yerel geliştirme
+
+Viewer:
 
 ```bash
 cd apps/viewer
-flutter create --platforms=android,windows --project-name filmstore_viewer .
+flutter create --platforms=android,windows --org com.filmstore --project-name filmstore_viewer .
 flutter pub get
 flutter run
 ```
@@ -60,28 +91,37 @@ Studio:
 
 ```bash
 cd apps/studio
-flutter create --platforms=android,windows --project-name filmstore_studio .
+flutter create --platforms=android,windows --org com.filmstore --project-name filmstore_studio .
 flutter pub get
 flutter run
 ```
 
-Desktop Xet uploader:
+Komut satırından Hugging Face yükleme:
 
 ```bash
 python -m pip install -U huggingface_hub
 python tools/filmstore_uploader.py upload \
   --repo-id YOUR_NAME/YOUR_DATASET \
-  --local ./media \
+  --local ./media/my-film \
   --remote media/my-film
 ```
 
-## Security notes
+## Güvenlik
 
-- Never commit Hugging Face, GitHub or TMDB tokens.
-- Public Hugging Face repositories expose the media URLs to anyone who discovers them.
-- A private Hugging Face repository cannot be safely streamed by putting a permanent read token inside an APK/EXE. A future authenticated gateway/signed-URL service is required for real access control.
-- This repository intentionally does not contain any film files.
+- Tokenları repository’ye commit etmeyin.
+- Studio tokenları cihazın güvenli depolamasında tutar.
+- Public Hugging Face datasetindeki medya, URL’yi bilen kişilerce indirilebilir.
+- Kalıcı özel HF tokenını APK/EXE içine gömmek güvenli değildir.
+- Gerçek özel erişim için ileride oturum açma ve kısa ömürlü medya yetkilendirme katmanı gerekir.
 
-## Ownership
+## Belgeler
 
-Source code is provided for the repository owner’s project. Film assets, artwork, dubbing, subtitles and metadata remain the rights holder’s property. No media license is granted by this repository.
+- [`handoff.md`](handoff.md)
+- [`ARCHITECTURE.md`](ARCHITECTURE.md)
+- [`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)
+- [`docs/HUGGING_FACE_SETUP.md`](docs/HUGGING_FACE_SETUP.md)
+- [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md)
+
+## Haklar
+
+Film, dizi, afiş, dublaj, altyazı ve diğer yapım varlıklarının hakları ilgili hak sahibinde kalır. Bu repository medya dosyaları için herhangi bir kullanım lisansı vermez.
