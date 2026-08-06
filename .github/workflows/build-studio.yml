@@ -57,10 +57,15 @@ jobs:
         run: flutter analyze
       - working-directory: apps/studio
         run: flutter build apk --release
+      - name: Create APK checksum
+        working-directory: apps/studio/build/app/outputs/flutter-apk
+        run: sha256sum app-release.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: filmstore-studio-android
-          path: apps/studio/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            apps/studio/build/app/outputs/flutter-apk/app-release.apk
+            apps/studio/build/app/outputs/flutter-apk/SHA256SUMS.txt
           retention-days: 30
 
   windows:
@@ -85,6 +90,15 @@ jobs:
         run: |
           Copy-Item tools/filmstore_uploader.py apps/studio/build/windows/x64/runner/Release/filmstore_uploader.py
           Set-Content -Path apps/studio/build/windows/x64/runner/Release/install-uploader.txt -Value "Run once: python -m pip install -U huggingface_hub"
+      - name: Create Windows checksums
+        shell: pwsh
+        run: |
+          $root = Resolve-Path "apps/studio/build/windows/x64/runner/Release"
+          Get-ChildItem $root -File -Recurse | ForEach-Object {
+            $relative = [System.IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/')
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $relative"
+          } | Set-Content "$root/SHA256SUMS.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: filmstore-studio-windows
