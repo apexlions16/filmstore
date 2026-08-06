@@ -1,56 +1,109 @@
-# Test Plan
+# Filmstore Test Planı
 
-## Test media
+## 1. Test medyası
 
-Start with a 30–60 second clip. Create variants:
+Tam filmi yüklemeden önce 30–60 saniyelik örnekler hazırlayın:
 
-1. MP4: H.264 + AAC.
-2. MKV: H.264 + two AAC audio tracks + two subtitle tracks.
-3. MP4 plus external AAC and VTT.
-4. One series entry with two episodes.
+1. MP4: H.264 video + AAC ses.
+2. MKV: H.264 video + iki AAC ses kanalı + iki altyazı.
+3. MP4 + harici AAC + VTT.
+4. İki bölümlü örnek dizi.
 
-## Viewer — Android
+Kaynak dosyalar yükleme sırasında yeniden kodlanmamalı veya kalite düşürülmemelidir.
 
-- Install the correct split APK (`arm64-v8a` on most modern phones).
-- Catalog opens over mobile data and Wi-Fi.
-- Posters/backdrops load.
-- Movie detail opens.
-- Playback begins within a reasonable time.
-- Seek to 75%; playback resumes instead of restarting.
-- Switch embedded audio.
-- Switch embedded subtitle.
-- Turn subtitles off.
-- Select external audio/subtitle.
-- Rotate the device and return from player without a crash.
-- Select a series episode.
+## 2. GitHub Actions ve artifact
 
-## Viewer — Windows
+- `Build Viewer` workflow’unu manuel çalıştırın.
+- `Build Studio` workflow’unu manuel çalıştırın.
+- Her workflow’da Android ve Windows job’larının yeşil olduğunu doğrulayın.
+- Android artifactında şunlar bulunmalı:
+  - `app-release.apk`
+  - `SHA256SUMS.txt`
+- Windows artifactı eksiksiz ZIP olarak indirilip çıkarılmalı.
+- Windows klasöründe `SHA256SUMS.txt` bulunmalı.
+- SHA-256 değerleri indirilen dosyalarla karşılaştırılmalı.
 
-- Extract the full artifact ZIP; do not run the EXE without its DLL/data files.
-- Repeat all track and seek checks.
-- Resize the window and verify rails/details remain usable.
-- Verify MKV playback on a clean Windows machine.
+## 3. Viewer — Android
 
-## Studio — Android and Windows
+- Evrensel `app-release.apk` kurulur.
+- Katalog Wi-Fi ve mobil veride açılır.
+- Afiş ve arka planlar yüklenir.
+- Film detay ekranı açılır.
+- Dizi sezon ve bölüm seçimi çalışır.
+- Oynatma başlar.
+- Sürenin yaklaşık %75’ine ileri sarılır; video baştan başlamadan devam eder.
+- Gömülü ses dili değiştirilir.
+- Gömülü altyazı değiştirilir.
+- Altyazı kapatılır.
+- Harici ses ve altyazı seçilir.
+- Cihaz döndürülür ve player’dan geri dönülür; çökme olmamalıdır.
 
-- Settings persist after restart.
-- Invalid IMDb URL shows a useful error.
-- Valid movie imports.
-- Valid series imports all seasons/episodes.
-- Imported item appears in catalog JSON.
-- Invalid JSON cannot be applied.
-- GitHub commit succeeds.
-- Viewer sees the new catalog after relaunch.
+## 4. Viewer — Windows
 
-## Failure cases
+- Artifact ZIP’i eksiksiz çıkarılır; yalnızca EXE ayrı taşınmaz.
+- Katalog ve görseller yüklenir.
+- MKV açılır.
+- MP4 açılır.
+- HLS testi varsa açılır.
+- Gömülü ve harici ses/al­tyazı değiştirilir.
+- İleri sarma testi yapılır.
+- Pencere küçültülüp büyütülür; arayüz kullanılabilir kalır.
 
-- Empty video URL.
-- 404 media URL.
-- Hugging Face rate/availability error.
-- Wrong TMDB token.
-- GitHub token without write permission.
-- Duplicate item ID.
-- Subtitle with wrong encoding or timing.
-- External audio with drift.
+## 5. Studio — Android
 
-Record device model, OS version, media codec/container and exact URL for every playback failure.
+- Ayarlar kaydedilir ve yeniden başlatma sonrası korunur.
+- Yanlış IMDb bağlantısı anlaşılır hata gösterir.
+- Geçerli film içe aktarılır.
+- Geçerli dizi sezon ve bölümleriyle içe aktarılır.
+- Yapım taslak katalogda görünür.
+- Geçersiz JSON taslağa uygulanamaz.
+- GitHub katalog commit’i çalışır.
+- Büyük Xet yükleme düğmesi Android’de aktif görünmez.
+
+## 6. Studio — Windows otomatik akış
+
+- Windows Studio ZIP’i eksiksiz çıkarılır.
+- `python -m pip install -U huggingface_hub` çalıştırılır.
+- IMDb’den test yapımı eklenir.
+- **Yükleme** bölümünde film veya bölüm hedefi seçilir.
+- Ana video seçilir.
+- Yerel klasör seçilir ve uygun video dosyası listelenir.
+- **Yükle, Bağla ve Commit Et** çalıştırılır.
+- Xet logu Studio içinde görünür.
+- Hugging Face dosyası açılır.
+- `catalog.json` içindeki doğru film/bölüm `videoUrl` alanı güncellenir.
+- GitHub’da yeni katalog commit’i görünür.
+- Viewer yeniden açıldığında yapım oynar.
+
+Aynı klasörle tekrar:
+
+- harici Türkçe dublaj seçilir,
+- dil `tr`, ad `Türkçe Dublaj` girilir,
+- varsayılan parça seçeneği test edilir,
+- katalogdaki `audioTracks` güncellenir,
+- harici altyazı için `subtitleTracks` güncellenir.
+
+## 7. Hugging Face sınır testleri
+
+- Klasör yüklemesi tek HF commit’i oluşturmalı.
+- Aynı klasör tekrar yüklendiğinde Xet mevcut parçaları yeniden kullanmalı.
+- Herhangi bir tek klasör 9.000 dosyayı aşarsa yükleyici işlemi durdurmalı.
+- Hata mesajı gereken shard sayısını göstermeli.
+- Video, ses ve altyazı dosyalarının hash/boyutları kaynakla aynı kalmalı.
+
+## 8. Hata senaryoları
+
+- Boş video URL’si.
+- 404 medya URL’si.
+- Hugging Face erişim veya kota hatası.
+- Yanlış HF tokenı.
+- Yanlış TMDB tokenı.
+- Yazma yetkisi olmayan GitHub tokenı.
+- Aynı katalog kimliğiyle ikinci içe aktarma.
+- Yanlış kodlamalı altyazı.
+- Görüntüyle senkron olmayan harici ses.
+- Python bulunamaması.
+- `huggingface_hub` kurulu olmaması.
+- Windows ZIP içinden `filmstore_uploader.py` dosyasının eksik çıkarılması.
+
+Her oynatma hatasında cihaz modeli, işletim sistemi, codec, container, dosya boyutu ve kullanılan URL kaydedilmelidir.
