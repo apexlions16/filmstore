@@ -45,11 +45,12 @@ jobs:
       - working-directory: apps/viewer
         run: flutter analyze
       - working-directory: apps/viewer
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: filmstore-viewer-android
-          path: apps/viewer/build/app/outputs/flutter-apk/*.apk
+          path: apps/viewer/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
 
   windows:
     runs-on: windows-latest
@@ -72,3 +73,4 @@ jobs:
         with:
           name: filmstore-viewer-windows
           path: apps/viewer/build/windows/x64/runner/Release/**
+          retention-days: 30
