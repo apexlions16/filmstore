@@ -1,0 +1,42 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Generated platform folders (created by CI/local flutter create)
+apps/*/android/
+apps/*/windows/
+apps/*/linux/
+apps/*/macos/
+apps/*/ios/
+apps/*/web/
+
+# Secrets
+.env
+.env.*
+!*.example
+config/studio.local.json
+**/secrets.json
+**/*.keystore
+**/*.jks
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Media must never be committed here
+*.mkv
+*.mp4
+*.m4v
+*.mov
+*.avi
+*.ts
+*.aac
+*.wav
+*.flac
+*.opus
