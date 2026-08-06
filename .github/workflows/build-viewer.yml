@@ -1,0 +1,69 @@
+name: Build Viewer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/viewer/**"
+      - "catalog/**"
+      - ".github/workflows/build-viewer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate platform folders
+        working-directory: apps/viewer
+        run: flutter create --platforms=android,windows --org com.filmstore --project-name filmstore_viewer .
+      - name: Enable Android internet
+        shell: python
+        run: |
+          from pathlib import Path
+          manifest = Path("apps/viewer/android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          permission = '<uses-permission android:name="android.permission.INTERNET"/>'
+          if permission not in text:
+              close = text.find(">")
+              text = text[:close+1] + "\n    " + permission + text[close+1:]
+              manifest.write_text(text, encoding="utf-8")
+      - working-directory: apps/viewer
+        run: flutter pub get
+      - working-directory: apps/viewer
+        run: flutter analyze
+      - working-directory: apps/viewer
+        run: flutter build apk --release --split-per-abi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: filmstore-viewer-android
+          path: apps/viewer/build/app/outputs/flutter-apk/*.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate platform folders
+        working-directory: apps/viewer
+        run: flutter create --platforms=android,windows --org com.filmstore --project-name filmstore_viewer .
+      - working-directory: apps/viewer
+        run: flutter pub get
+      - working-directory: apps/viewer
+        run: flutter analyze
+      - working-directory: apps/viewer
+        run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: filmstore-viewer-windows
+          path: apps/viewer/build/windows/x64/runner/Release/**
