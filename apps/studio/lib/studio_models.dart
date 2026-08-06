@@ -76,3 +76,45 @@ class CatalogDraft {
         'items': <dynamic>[],
       };
 }
+
+enum CatalogTargetType { movie, episode }
+
+enum MediaAttachmentKind { video, audio, subtitle }
+
+class CatalogMediaTarget {
+  const CatalogMediaTarget({
+    required this.key,
+    required this.label,
+    required this.type,
+    required this.itemId,
+    this.seasonNumber,
+    this.episodeNumber,
+  });
+
+  final String key;
+  final String label;
+  final CatalogTargetType type;
+  final String itemId;
+  final int? seasonNumber;
+  final int? episodeNumber;
+}
+
+class MediaAttachment {
+  const MediaAttachment({
+    required this.target,
+    required this.kind,
+    required this.url,
+    required this.container,
+    required this.language,
+    required this.label,
+    required this.isDefault,
+  });
+
+  final CatalogMediaTarget target;
+  final MediaAttachmentKind kind;
+  final String url;
+  final String container;
+  final String language;
+  final String label;
+  final bool isDefault;
+}
