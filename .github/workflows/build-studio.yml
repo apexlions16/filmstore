@@ -7,6 +7,11 @@ on:
       - "apps/studio/**"
       - "tools/**"
       - ".github/workflows/build-studio.yml"
+  pull_request:
+    paths:
+      - "apps/studio/**"
+      - "tools/**"
+      - ".github/workflows/build-studio.yml"
   workflow_dispatch:
 
 permissions:
