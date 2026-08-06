@@ -9,9 +9,7 @@ Studio için şunlar gerekir:
 - Hugging Face write token,
 - Hugging Face dataset repository ID’si.
 
-GitHub tokenında yalnızca **Contents: Read and write** yetkisi yeterlidir.
-
-Tokenlar `catalog.json` içine yazılmaz. Studio bunları platformun güvenli depolamasında tutar.
+GitHub tokenında yalnızca **Contents: Read and write** yetkisi yeterlidir. Tokenlar `catalog.json` içine yazılmaz; Studio bunları cihazın güvenli depolamasında tutar.
 
 ## 2. Ayarlar
 
@@ -35,18 +33,18 @@ Ardından GitHub, TMDB ve Hugging Face tokenlarını kaydedin.
 https://www.imdb.com/title/tt1234567/
 ```
 
-Studio şu işlemleri yapar:
+Studio:
 
 1. bağlantıdan `tt` kimliğini çıkarır,
 2. TMDB `/find` ile eşleşen film veya diziyi bulur,
-3. başlık, özgün başlık, özet, yıl, tür, puan, afiş, arka plan ve oyuncuları getirir,
+3. başlık, özet, yıl, tür, puan, afiş, arka plan ve oyuncuları getirir,
 4. dizi ise sezonları ve bölümleri getirir,
 5. her film veya bölüm için boş medya alanı oluşturur,
-6. **Taslak Kataloğa Ekle** ile JSON taslağına ekler.
+6. **Taslak Kataloğa Ekle** ile yapımı katalog taslağına ekler.
 
 IMDb sayfası HTML olarak kazınmaz.
 
-## 4. Windows Studio’dan Hugging Face’e yükleme
+## 4. Windows Studio’da tek işlemle yükleme
 
 Windows artifact ZIP’ini eksiksiz çıkarın. Bilgisayarda bir kez şunu çalıştırın:
 
@@ -54,43 +52,67 @@ Windows artifact ZIP’ini eksiksiz çıkarın. Bilgisayarda bir kez şunu çal�
 python -m pip install -U huggingface_hub
 ```
 
-Studio’da:
+Ardından Studio’da:
 
 1. **Yükleme** bölümünü açın.
-2. Hugging Face hedef klasörünü yazın; örnek: `media/film-id`.
-3. **Medya Klasörünü Seç** düğmesine basın.
-4. İçinde video, ses ve altyazı bulunan yerel klasörü seçin.
-5. **Şimdi Yükle** düğmesine basın.
-6. Yükleme çıktısını Studio içindeki log alanından takip edin.
-7. İşlem sonunda yazdırılan `resolve/main/...` URL’sini kopyalayın.
+2. Katalog hedefini seçin:
+   - bir film,
+   - veya belirli bir dizi bölümü.
+3. Bağlanacak medya türünü seçin:
+   - ana video,
+   - harici ses/dublaj,
+   - harici altyazı.
+4. Ses veya altyazı için dil kodu ve görünen adı girin.
+5. **Medya Klasörünü Seç** düğmesiyle yerel klasörü açın.
+6. Studio klasörü tarar ve seçilen medya türüne uygun dosyaları listeler.
+7. Kataloğa bağlanacak dosyayı seçin.
+8. **Yükle, Bağla ve Commit Et** düğmesine basın.
 
-Studio, HF tokenını komut satırı argümanı olarak yazdırmaz; yalnızca yükleyici işleminin ortam değişkenine aktarır.
+Tek işlemde şunlar yapılır:
+
+- klasör resmi `huggingface_hub` + Xet akışıyla Hugging Face’e yüklenir,
+- seçilen dosyanın `resolve/main/...` URL’si hesaplanır,
+- film veya bölümün `media` alanı güncellenir,
+- harici ses/al­tyazı parçası gerekiyorsa dil bilgisi eklenir,
+- güncel katalog GitHub’a commit edilir.
+
+HF tokenı komut satırı argümanı olarak yazdırılmaz; yalnızca yükleyici işleminin ortam değişkenine aktarılır.
+
+### Aynı klasörü tekrar seçmek
+
+Önce ana videoyu, ardından aynı klasördeki dublaj ve altyazıları ayrı ayrı bağlayabilirsiniz. Xet daha önce yüklenen içerikleri parça bazında tanıyıp tekrar aktarımı azaltır.
 
 ### Android Studio sınırlaması
 
-Android sürümü metadata ve GitHub katalog işlemlerini yapar. Büyük video dosyalarını Xet ile yüklemek için Windows Studio kullanılır. Android’de resmi, bakımı yapılan bir Dart/Flutter Xet istemcisi bulunmadığı için uygulama büyük film yüklemesini destekliyormuş gibi göstermez.
+Android sürümü IMDb metadata ve GitHub katalog işlemlerini yapar. Büyük video dosyalarının Xet yüklemesi Windows Studio’da gerçekleştirilir. Android’de bakımı yapılan resmi bir Dart/Flutter Xet istemcisi bulunmadığı için büyük film yüklemesi destekleniyormuş gibi gösterilmez.
 
-## 5. Önerilen Hugging Face klasör yapısı
+## 5. Önerilen yerel klasör yapısı
 
 ```text
-media/
-  film-id/
-    master.mkv
-    audio/
-      tr.aac
-      en.aac
-    subtitles/
-      tr.vtt
-      en.vtt
-  series-id/
-    season-01/
-      episode-01.mkv
-      episode-02.mkv
+my-film/
+  master.mkv
+  audio/
+    tr.aac
+    en.aac
+  subtitles/
+    tr.vtt
+    en.vtt
+```
+
+Dizi bölümü örneği:
+
+```text
+episode-01/
+  episode-01.mkv
+  audio/tr.aac
+  subtitles/tr.vtt
 ```
 
 ## 6. Tek MKV kullanımı
 
-Bir MKV içinde video, birden fazla ses dili ve birden fazla altyazı bulunabilir:
+Bir MKV içinde video, birden fazla ses dili ve birden fazla altyazı bulunabilir. **Ana video** olarak MKV seçildiğinde Studio yalnızca ana URL’yi kataloğa yazar; Viewer gömülü parçaları player üzerinden listeler.
+
+Örnek katalog sonucu:
 
 ```json
 "media": {
@@ -101,22 +123,9 @@ Bir MKV içinde video, birden fazla ses dili ve birden fazla altyazı bulunabili
 }
 ```
 
-Bu durumda Viewer, MKV içindeki gömülü parçaları player üzerinden listeler.
+## 7. Harici ses ve altyazı
 
-## 7. Harici ses ve altyazı kullanımı
-
-Harici altyazı örneği:
-
-```json
-{
-  "language": "tr",
-  "label": "Türkçe",
-  "url": "https://huggingface.co/datasets/OWNER/REPO/resolve/main/media/film/subtitles/tr.vtt",
-  "default": true
-}
-```
-
-Harici ses örneği:
+Studio’da **Harici ses / dublaj** seçildiğinde oluşacak kayıt:
 
 ```json
 {
@@ -127,17 +136,19 @@ Harici ses örneği:
 }
 ```
 
+**Harici altyazı** seçildiğinde aynı yapı `subtitleTracks` içine yazılır.
+
 Harici ses dosyasının süre, başlangıç noktası ve senkronu görüntüyle aynı olmalıdır.
 
-## 8. Kataloğu GitHub’a yayınlama
+## 8. Manuel katalog düzenleme
 
-1. Katalog JSON’unu düzenleyin.
+Otomatik akış dışında gerektiğinde **Katalog** bölümündeki JSON editörü kullanılabilir:
+
+1. JSON’u düzenleyin.
 2. **Taslağa Uygula** düğmesine basın.
-3. JSON hatası yoksa **Commit Et** düğmesine basın.
-4. Studio mevcut GitHub blob SHA’sını okur.
-5. Contents API ile güvenli bir güncelleme commit’i oluşturur.
+3. JSON geçerliyse **Commit Et** düğmesine basın.
 
-Viewer yeniden açıldığında `main` dalındaki güncel kataloğu okur.
+Studio mevcut GitHub blob SHA’sını okuyup Contents API ile güvenli güncelleme commit’i oluşturur.
 
 ## 9. İlk gerçek test
 
