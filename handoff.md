@@ -4,7 +4,7 @@
 
 - Repository: https://github.com/apexlions16/filmstore
 - GitHub Actions: https://github.com/apexlions16/filmstore/actions
-- Doğrulama PR’ı: https://github.com/apexlions16/filmstore/pull/1
+- Güncel doğrulama PR’ı: https://github.com/apexlions16/filmstore/pull/2
 - Test planı: [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md)
 - Studio kılavuzu: [`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)
 - Hugging Face kılavuzu: [`docs/HUGGING_FACE_SETUP.md`](docs/HUGGING_FACE_SETUP.md)
@@ -88,8 +88,10 @@ Yükleme çıktısı ve hatalar Studio içindeki log alanında gösterilir. Hugg
 ## Henüz doğrulanmayan bölüm
 
 - Bu çalışma ortamında Flutter/Dart SDK bulunmadığı için yerel APK veya Windows derlemesi çalıştırılamadı.
-- Draft doğrulama PR’ı açıldı: https://github.com/apexlions16/filmstore/pull/1
-- Bağlı GitHub aracı henüz canlı workflow run sonucu göstermedi.
+- İlk doğrulama PR’ı eski tabanda kaldığı için kapatıldı.
+- Güncel `main` commit’inden temiz doğrulama PR’ı açıldı: https://github.com/apexlions16/filmstore/pull/2
+- PR #2 birleştirilebilir durumda ve Viewer/Studio yollarını değiştiren iki tetikleyici dosya içeriyor.
+- Bağlı GitHub aracı sentetik merge commit’i oluşturdu fakat yine hiçbir workflow run göstermedi.
 - Bu nedenle başarılı APK/EXE üretildiği **iddia edilmiyor**.
 - Repository içindeki **Actions** sekmesini açın. GitHub bir etkinleştirme ekranı gösterirse Actions’ı etkinleştirin; ardından `Build Viewer` ve `Build Studio` workflow’larını **Run workflow** ile çalıştırın.
 
