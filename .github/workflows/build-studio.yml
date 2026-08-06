@@ -39,7 +39,14 @@ jobs:
           if permission not in text:
               close = text.find(">")
               text = text[:close+1] + "\n    " + permission + text[close+1:]
-              manifest.write_text(text, encoding="utf-8")
+          if 'android:allowBackup=' not in text:
+              text = text.replace(
+                  '<application',
+                  '<application\n        android:allowBackup="false"',
+                  1,
+              )
+          manifest.write_text(text, encoding="utf-8")
+
           gradle = Path("apps/studio/android/app/build.gradle.kts")
           value = gradle.read_text(encoding="utf-8")
           value = value.replace("minSdk = flutter.minSdkVersion", "minSdk = 23")
@@ -76,7 +83,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item tools/filmstore_uploader.py apps/studio/build/windows/x64/runner/Release/filmstore_uploader.py
-          Set-Content -Path apps/studio/build/windows/x64/runner/Release/install-uploader.txt -Value "Run: python -m pip install -U huggingface_hub"
+          Set-Content -Path apps/studio/build/windows/x64/runner/Release/install-uploader.txt -Value "Run once: python -m pip install -U huggingface_hub"
       - uses: actions/upload-artifact@v4
         with:
           name: filmstore-studio-windows
