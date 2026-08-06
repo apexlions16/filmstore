@@ -1,0 +1,35 @@
+{
+  "$schema": "./schema/catalog.schema.json",
+  "version": 1,
+  "updatedAt": "2026-08-06T00:00:00Z",
+  "brand": {
+    "name": "FILMSTORE",
+    "tagline": "Original stories. Every language.",
+    "accent": "#E50914"
+  },
+  "items": [
+    {
+      "id": "demo-film",
+      "type": "movie",
+      "title": "Filmstore Demo",
+      "originalTitle": "Filmstore Demo",
+      "overview": "Replace this demo entry from Filmstore Studio after uploading a short playback test.",
+      "year": 2026,
+      "runtimeMinutes": 1,
+      "rating": 0,
+      "genres": [
+        "Demo"
+      ],
+      "featured": true,
+      "poster": "https://placehold.co/600x900/151515/FFFFFF?text=FILMSTORE",
+      "backdrop": "https://placehold.co/1600x900/080808/FFFFFF?text=FILMSTORE+DEMO",
+      "imdbUrl": "",
+      "media": {
+        "container": "mp4",
+        "videoUrl": "",
+        "audioTracks": [],
+        "subtitleTracks": []
+      }
+    }
+  ]
+}
